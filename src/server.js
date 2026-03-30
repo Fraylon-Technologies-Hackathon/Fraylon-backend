@@ -7,6 +7,7 @@ import connectDB from "./config/db.js";
 import swaggerSpec from "./config/swagger.js";
 import authRoutes from "./routes/auth.route.js";
 import teamRoutes from "./routes/team.route.js";
+import submissionRoutes from "./routes/submission.route.js";
 import adminRoutes from "./routes/admin.route.js";
 
 dotenv.config();
@@ -24,6 +25,7 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/team", teamRoutes);
+app.use("/api/submissions", submissionRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.get("/", (req, res) => {
