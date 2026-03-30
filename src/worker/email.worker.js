@@ -1,60 +1,46 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import { Worker, Queue } from "bullmq";
+import { Worker } from "bullmq";
 import IORedis from "ioredis";
 import { sendRegistrationEmail } from "../services/email.service.js";
+import deadLetterQueue from "../queues/dlq.queue.js";
 
 const connection = new IORedis({
     maxRetriesPerRequest: null
 });
-
-const deadLetterQueue = new Queue("emailDLQ", { connection });
 
 const emailWorker = new Worker(
     "emailQueue",
     async (job) => {
         const { email, name } = job.data;
 
-        console.log(`Processing email job: ${job.id}`);
+        console.log(`📩 Processing job ${job.id}`);
 
         await sendRegistrationEmail(email, name);
-
-        console.log(`Email sent successfully to ${email}`);
     },
     {
-        connection,
-        attempts: 3, // Retry 3 times
-        backoff: {
-            type: "exponential",
-            delay: 2000 // 2 sec → 4 sec → 8 sec
-        }
+        connection
     }
 );
 
-
-// SUCCESS EVENT
+// Success
 emailWorker.on("completed", (job) => {
-    console.log(`🎉 Job completed: ${job.id}`);
+    console.log(`✅ Job completed: ${job.id}`);
 });
 
-
-// FAILURE EVENT
+//failed
 emailWorker.on("failed", async (job, err) => {
-    console.error(`Job failed: ${job.id}`, err.message);
+    console.log(` Job failed: ${job.id}`);
 
-    // After max retries → send to DLQ
-    if (job.attemptsMade >= 3) {
-        console.log(` Moving job ${job.id} to Dead Letter Queue`);
+    if (job.attemptsMade >= job.opts.attempts) {
+        console.log(` Moving job ${job.id} to DLQ`);
 
-        await deadLetterQueue.add("failedEmail", job.data);
+        await deadLetterQueue.add("failedEmail", {
+            ...job.data,
+            error: err.message
+        });
     }
 });
 
-
-// ERROR EVENT
-emailWorker.on("error", (err) => {
-    console.error("Worker error:", err);
-});
-
-console.log("Email worker started...");
+console.log("🚀 Email worker running...");
