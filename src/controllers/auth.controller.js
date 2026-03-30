@@ -39,17 +39,19 @@ export const registerParticipant = async (req, res) => {
         await emailQueue.add("sendRegistrationEmail", {
             email: participant.email,
             name: participant.name
+        }, {
+            attempts: 3,
+            backoff: {
+                type: "exponential",
+                delay: 2000
+            }
         });
-
     } catch (error) {
-
         res.status(500).json({
             error: error.message
         });
-
     }
-};
-
+}
 export const loginParticipant = async (req, res) => {
     try {
 
@@ -72,7 +74,7 @@ export const loginParticipant = async (req, res) => {
         }
 
         const token = jwt.sign(
-            { id: user._id, role: user.role},
+            { id: user._id, role: user.role },
             process.env.JWT_SECRET,
             { expiresIn: "1d" }
         );
